@@ -36,9 +36,28 @@ NIGHTCAMP FARM ASSISTANT: a Tampermonkey userscript for NORMAL players. Not an A
 6. Position anchor: return to the farm spot via native Travel.
 Telegram from the browser must never embed a token; design a safe path later.
 
+## Runtime probe #1 results (2026-12-12) — field names CONFIRMED from a live read-only probe
+Probe was run in the camp map (safe zone): AUTO off, no monsters, loot array empty. Values that identify the account (name, user ID, match ID) are deliberately NOT recorded here. Never commit raw probe output to this public repo.
+- `NC.game.player`: `hp`, `maxHp`, `sp`, `maxSp`, `dead` (number, 0 when alive), `moving` (bool), `x`, `y`, `lv`, `xp`, `jobLv`, `jobXp`, `coins`, `combat`, `lastFight`, potion counts `potions`/`potionsM`/`potionsL` (red) and `spPotions`/`spPotionsM`/`spPotionsL` (blue), `dash` (null when idle).
+- `NC.game`: also has `enemies`, `kills`, `loot`, `mapId`, `paused`, `zoneName`, `portals`, `respawns`.
+- `NC.Auto`: `on`, `state` (string), `note` (string), `target`, `defendOnly`; many helper functions. The key list was truncated at 60, so full key names (e.g. toggle) are not yet confirmed.
+- `NC.Travel`: `on`, `target`, `path`, `next`, `note`, `go`, `stop`, `hold`, `onStop`.
+- `NC.DASH`: `dist` 300, `dur` 0.2, `cd` 3, `minCd` 1.8, `press`.
+- `NC.Online`: `status` ("online"), `lastSnapAt` (epoch ms; consistent with the probe time), `rtt`, `snapCount`, `mandatoryUpdate` (null), `refusedServer` (null), `snapStalled` (function; not called).
+- `NC.Online.snap` keys: self, players, monsters, resources, pvpRings, loot, bag, bagv, store, full, tick, serverTime, ackSeq, mapId, channelId. `snap.self` mirrors player stats and has `load` (object, contents not yet read) and `mapId`.
+- Observed in the game UI (screenshot): the native AUTO panel already offers potion thresholds, retreat at low HP, return-to-camp, stop at about 90% weight, and says the game page must stay open. The Watchdog should complement these, not duplicate them.
+
+## Watchdog v0.1 (built 2026-12-12, NOT yet run in the live game)
+- `scripts/NIGHTCAMP_WATCHDOG.user.js`: standalone read-only userscript. In-game toast, title flash (only when tab is hidden) and beep for: death, offline/stalled snapshot, mandatory update/refused server, HP under 30%, AUTO turned off after running 30s+, AUTO on but EXP unchanged 180s, red potions 0 while AUTO on, state unreadable. No game function is called and nothing is changed. TEST button fires a sample alert; the bell button toggles sound (clicking any button unlocks browser audio).
+- `scripts/watchdog_test.js`: offline logic test with a fake clock. 8 tests pass in Node. This proves the decision logic only, NOT live behavior.
+- Assumptions to verify live: `@match https://play.nightcamp.app/*`; red-potion fields = `potions*`; `dead` > 0 means dead; EXP signature is a good "progress" signal; `NC` is reachable with `@grant none`.
+- Alerts are in-game only. Telegram from the browser is not built (no token may be embedded in a userscript).
+
 ## Next action
-1. Run `scripts/probe_state_readonly.js` in the F12 Console in-game (read-only) and paste the result to the assistant. It reveals the real field names needed by the Watchdog.
-2. Then build a standalone Watchdog/Fail-safe userscript, test it, and only afterwards merge it into the main script via the normal release flow.
+1. Install the Watchdog as a NEW Tampermonkey script (copy the raw file contents; the repo is public so the raw URL also works). Keep FARM ASSISTANT installed as is.
+2. Reload the game, confirm the small WATCHDOG pill appears (left side under the profile), press TEST and confirm the toast and sound.
+3. Run `scripts/probe_farming_readonly.js` while farming with AUTO ON on a monster map and return the result. It reveals `Auto.state/note` while running, the weight/bag fields and the real full key list of `NC.Auto`.
+4. Report any false or missing alerts. Only then consider merging into the main script through the normal release flow.
 
 ## Working with the assistant
 - AI cannot push to GitHub from chat. The owner uploads files, or uses Claude Code with the repo open.
